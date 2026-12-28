@@ -1,6 +1,6 @@
 # Roadmap
 
-## Baseline: a small tool that works
+## Baseline: a small tool that works (done, version 0.1.0)
 
 **B0. Skeleton.** Cargo workspace, the PostgreSQL and HTTP proxies without faults, cleanup that survives Ctrl-C.
 *Done when* the sample services behave the same through the proxies as without them.
@@ -14,7 +14,7 @@ every failure.
 **B3. Timeline.** A web page showing both deliveries side by side and the step where the outcome was decided.
 *Done when* someone who did not write the service can explain the double charge from the page alone.
 
-## Milestones
+## Milestones (not started)
 
 **M1. Long-running services.** Test a real server with a queue consumer or a webhook endpoint, not a program that
 runs once. Several jobs, a connection pool, background timers.
