@@ -4,3 +4,4 @@ dist/
 __pycache__/
 .tools/
 test-results/
+/report.json
