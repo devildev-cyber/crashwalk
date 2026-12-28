@@ -1,0 +1,43 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+repository = "https://github.com/devildev-cyber/crashwalk"
+publish = false
+
+[workspace.dependencies]
+crashwalk-explore = { path = "crates/explore" }
+crashwalk-proxy = { path = "crates/proxy" }
+crashwalk-supervisor = { path = "crates/supervisor" }
+crashwalk-world = { path = "crates/world" }
+
+bytes = "1"
+clap = { version = "4", features = ["derive"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+nix = { version = "0.30", features = ["fs", "process", "signal", "user"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-postgres = "0.7"
+toml = "0.9"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+expect_used = "deny"
+panic = "deny"
+unwrap_used = "deny"
+todo = "deny"
+
+[profile.dev]
+debug = "line-tables-only"

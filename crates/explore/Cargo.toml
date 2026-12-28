@@ -1,0 +1,23 @@
+[package]
+name = "crashwalk-explore"
+description = "Records the steps of a job, runs every fault, and checks the outcome"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+crashwalk-proxy.workspace = true
+crashwalk-supervisor.workspace = true
+crashwalk-world.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

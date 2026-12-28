@@ -1,0 +1,21 @@
+[package]
+name = "crashwalk-world"
+description = "A disposable PostgreSQL server with a fresh database for every scenario"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+crashwalk-proxy.workspace = true
+crashwalk-supervisor.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-postgres.workspace = true
+
+[lints]
+workspace = true
