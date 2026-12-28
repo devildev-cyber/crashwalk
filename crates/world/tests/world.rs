@@ -1,5 +1,7 @@
 //! Against a real PostgreSQL server. Set `PG_BIN` if it is not on the PATH.
 
+#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+
 use std::fs;
 use std::time::Duration;
 

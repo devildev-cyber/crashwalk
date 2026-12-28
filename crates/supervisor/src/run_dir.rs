@@ -55,9 +55,9 @@ impl RunDir {
         let _guard = lock(&base.join("lock"), FlockArg::LockExclusive).map_err(failed)?;
         let cleaned = clean(&base)?;
 
-        let mut random = [0; 8];
+        let mut random = [0; 4];
         File::open("/dev/urandom").and_then(|mut file| file.read_exact(&mut random)).map_err(failed)?;
-        let id = format!("{:016x}", u64::from_ne_bytes(random));
+        let id = format!("{:08x}", u32::from_ne_bytes(random));
         // The name is short because the path of a Unix socket is limited to 107 bytes.
         let path = base.join(format!("run-{id}"));
         DirBuilder::new().mode(0o700).create(&path).map_err(failed)?;
@@ -126,7 +126,7 @@ fn clean(base: &Path) -> Result<usize, RunDirError> {
         else {
             continue;
         };
-        if id.len() != 16 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        if id.len() != 8 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
             continue;
         }
         match lock(&path.join("lock"), FlockArg::LockExclusiveNonblock) {
@@ -156,10 +156,10 @@ mod tests {
         let base = base("leftover");
         let (living, _) = RunDir::create_in(&base).unwrap();
         // What a killed run leaves behind: a folder, a lock file nobody holds, and a process.
-        let dead = base.canonicalize().unwrap().join("run-0123456789abcdef");
+        let dead = base.canonicalize().unwrap().join("run-01234567");
         fs::create_dir(&dead).unwrap();
         fs::write(dead.join("lock"), "").unwrap();
-        let mut orphan = Command::new("sleep").arg("60").env(process::MARKER, "0123456789abcdef").spawn().unwrap();
+        let mut orphan = Command::new("sleep").arg("60").env(process::MARKER, "01234567").spawn().unwrap();
         let unrelated = base.join("run-notes");
         fs::create_dir(&unrelated).unwrap();
 

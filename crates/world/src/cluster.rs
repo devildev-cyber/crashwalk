@@ -19,7 +19,8 @@ use crate::binaries::{Binaries, BinariesError};
 /// The first version with `client_connection_check_interval`, which notices a dead client while a
 /// query is running.
 const OLDEST_VERSION: i32 = 140_000;
-const PORT: u16 = 5432;
+/// Only part of the name of the socket, and short because that name is limited.
+const PORT: u16 = 1;
 /// Every scenario's database is a copy of this one.
 const TEMPLATE: &str = "crashwalk_template";
 /// Marks our own sessions, so that they are not taken for the service's.
@@ -84,12 +85,11 @@ impl Cluster {
         if fs::metadata(run.path()).is_ok_and(|folder| std::os::unix::fs::MetadataExt::uid(&folder) == 0) {
             return Err(WorldError::Root);
         }
-        let sockets = run.path().join("s");
+        let sockets = run.path().to_owned();
         let socket = sockets.join(format!(".s.PGSQL.{PORT}"));
         if socket.as_os_str().len() > 107 {
             return Err(WorldError::SocketPath(socket));
         }
-        fs::create_dir(&sockets).map_err(|e| WorldError::File(sockets.clone(), e))?;
         let data = run.path().join("data");
 
         let initdb = binaries.program("initdb");

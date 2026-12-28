@@ -154,6 +154,8 @@ struct Pending {
     copying: bool,
     results: Vec<String>,
     failed: bool,
+    /// The start of a reply that is being withheld.
+    withheld: Vec<u8>,
 }
 
 #[derive(Debug, Default)]
@@ -354,6 +356,7 @@ impl Session<'_> {
                     Ok(Some(frame)) => match self.on_server_message(&frame) {
                         Ok(Deliver::Yes) => out.extend_from_slice(&frame.bytes),
                         Ok(Deliver::Withhold) => {}
+                        Ok(Deliver::These(bytes)) => out.extend_from_slice(&bytes),
                         Ok(Deliver::Fault(kind)) => fault = Some(kind),
                         Err(error) => return self.gate.problem(Problem::Unsupported(error.to_string())),
                     },
@@ -394,6 +397,9 @@ impl Session<'_> {
             return Ok(Deliver::Yes);
         };
         let withheld = current.ticket.and_then(|t| t.fault);
+        if withheld.is_some() && current.withheld.len() < 64 * 1024 {
+            current.withheld.extend_from_slice(&frame.bytes);
+        }
         match message {
             Backend::CommandComplete(tag) => {
                 if !tag.is_empty() {
@@ -404,7 +410,14 @@ impl Session<'_> {
                 current.results.push(format!("error {code}: {message}"));
                 current.failed = true;
             }
-            Backend::CopyIn => current.copying = true,
+            Backend::CopyIn => {
+                current.copying = true;
+                // This asks the service for its rows. It is not the reply yet, and without it the step
+                // could never take effect.
+                if withheld.is_some() {
+                    return Ok(Deliver::These(std::mem::take(&mut current.withheld)));
+                }
+            }
             Backend::ReadyForQuery(transaction) => {
                 let Some(done) = state.pending.pop_front() else {
                     return Ok(Deliver::Yes);
@@ -448,6 +461,8 @@ impl Session<'_> {
 enum Deliver {
     Yes,
     Withhold,
+    /// Messages that were withheld until now.
+    These(Vec<u8>),
     Fault(FaultKind),
 }
 

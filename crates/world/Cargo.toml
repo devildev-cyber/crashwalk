@@ -17,5 +17,9 @@ thiserror.workspace = true
 tokio.workspace = true
 tokio-postgres.workspace = true
 
+[dev-dependencies]
+bytes.workspace = true
+futures-util.workspace = true
+
 [lints]
 workspace = true

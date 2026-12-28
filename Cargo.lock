@@ -206,6 +206,7 @@ dependencies = [
  "clap",
  "crashwalk-explore",
  "crashwalk-supervisor",
+ "crashwalk-world",
  "http-body-util",
  "hyper",
  "hyper-util",
@@ -255,8 +256,10 @@ dependencies = [
 name = "crashwalk-world"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "crashwalk-proxy",
  "crashwalk-supervisor",
+ "futures-util",
  "serde",
  "serde_json",
  "thiserror",
