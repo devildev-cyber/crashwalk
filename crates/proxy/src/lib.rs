@@ -8,7 +8,7 @@ mod listener;
 pub mod postgres;
 pub mod wire;
 
-pub use api::{ApiEffect, ApiSpec, FakeApi, Idempotency, RouteSpec};
+pub use api::{ApiEffect, ApiSpec, FakeApi, Idempotency, Ledger, RouteSpec};
 pub use gate::{Fault, FaultKind, Gate, Problem, Reply, Step, StepKind};
 pub use identity::StepId;
 pub use listener::ProxyHandle;

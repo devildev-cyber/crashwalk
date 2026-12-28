@@ -1,0 +1,43 @@
+name = "checkout: careful"
+
+[service]
+command = ["node", "workers/careful.mjs"]
+
+[service.env]
+DATABASE_URL = "${database.url}"
+PROVIDER_URL = "${api.provider.url}"
+ORDER_ID = "1"
+
+[database]
+setup = ["schema.sql"]
+
+[[api]]
+name = "provider"
+
+[[api.route]]
+method = "POST"
+path = "/charges"
+
+[[api.route]]
+method = "POST"
+path = "/receipts"
+
+[[invariant]]
+name = "each order is charged exactly once"
+sql = """
+SELECT o.id AS "order", count(e.number) AS charges
+FROM orders o
+LEFT JOIN crashwalk.api_effects e ON e.path = '/charges' AND (e.body->>'orderId')::int = o.id
+GROUP BY o.id HAVING count(e.number) <> 1"""
+
+[[invariant]]
+name = "each order ends as paid"
+sql = "SELECT id AS \"order\", status FROM orders WHERE status <> 'paid'"
+
+[[invariant]]
+name = "each order gets exactly one receipt"
+sql = """
+SELECT o.id AS "order", count(e.number) AS receipts
+FROM orders o
+LEFT JOIN crashwalk.api_effects e ON e.path = '/receipts' AND (e.body->>'orderId')::int = o.id
+GROUP BY o.id HAVING count(e.number) <> 1"""

@@ -78,17 +78,28 @@ struct Remembered {
     effect: usize,
 }
 
-#[derive(Debug, Default)]
-struct State {
-    effects: Vec<ApiEffect>,
-    keys: HashMap<String, Remembered>,
+/// The effects on all APIs of one scenario, in the order they happened.
+#[derive(Clone, Debug, Default)]
+pub struct Ledger(Arc<Mutex<Vec<ApiEffect>>>);
+
+impl Ledger {
+    fn entries(&self) -> MutexGuard<'_, Vec<ApiEffect>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    #[must_use]
+    pub fn effects(&self) -> Vec<ApiEffect> {
+        self.entries().clone()
+    }
 }
 
 /// One API for one scenario. Its state outlives a delivery, as a real provider's would.
 #[derive(Clone, Debug)]
 pub struct FakeApi {
     spec: Arc<ApiSpec>,
-    state: Arc<Mutex<State>>,
+    /// The requests that used a key, by key.
+    keys: Arc<Mutex<HashMap<String, Remembered>>>,
+    ledger: Ledger,
 }
 
 struct Answer {
@@ -107,17 +118,8 @@ impl Answer {
 
 impl FakeApi {
     #[must_use]
-    pub fn new(spec: ApiSpec) -> FakeApi {
-        FakeApi { spec: Arc::new(spec), state: Arc::default() }
-    }
-
-    fn state(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    #[must_use]
-    pub fn effects(&self) -> Vec<ApiEffect> {
-        self.state().effects.clone()
+    pub fn new(spec: ApiSpec, ledger: Ledger) -> FakeApi {
+        FakeApi { spec: Arc::new(spec), keys: Arc::default(), ledger }
     }
 
     /// Serve the API for one delivery.
@@ -215,7 +217,8 @@ impl FakeApi {
         delivery: usize,
         step: StepId,
     ) -> Answer {
-        let mut state = self.state();
+        let mut keys = self.keys.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut effects = self.ledger.entries();
         let request = format!("{} {path} {}", route.method, comparable(&body));
         let key = match route.idempotency {
             Idempotency::Ignored => None,
@@ -225,7 +228,7 @@ impl FakeApi {
             }
             Idempotency::Required => key,
         };
-        if let Some(known) = key.as_ref().and_then(|key| state.keys.get(key)) {
+        if let Some(known) = key.as_ref().and_then(|key| keys.get(key)) {
             if known.request != request {
                 return Answer::refusal(422, "this idempotency key was used for a different request");
             }
@@ -236,12 +239,12 @@ impl FakeApi {
                 failed: false,
             };
         }
-        let number = state.effects.len() + 1;
+        let number = effects.len() + 1;
         let response = route.response.replace("{{effect}}", &number.to_string());
         let failed = route.status >= 400;
         let effect = route.effect && !failed;
         if effect {
-            state.effects.push(ApiEffect {
+            effects.push(ApiEffect {
                 number,
                 api: self.spec.name.clone(),
                 method: route.method.clone(),
@@ -254,7 +257,7 @@ impl FakeApi {
             if let Some(key) = key {
                 let remembered =
                     Remembered { request, status: route.status, response: response.clone(), effect: number };
-                state.keys.insert(key, remembered);
+                keys.insert(key, remembered);
             }
         }
         let note = if effect { format!("{}: effect {number}", route.status) } else { route.status.to_string() };
@@ -325,7 +328,7 @@ mod tests {
     }
 
     fn api() -> FakeApi {
-        FakeApi::new(ApiSpec {
+        let spec = ApiSpec {
             name: "bank".into(),
             key_header: "idempotency-key".into(),
             routes: vec![
@@ -333,7 +336,8 @@ mod tests {
                 route("/refunds/{id}", Idempotency::Required),
                 route("/log", Idempotency::Ignored),
             ],
-        })
+        };
+        FakeApi::new(spec, Ledger::default())
     }
 
     /// Send one request and return everything the server sent before it closed or answered.
@@ -366,7 +370,7 @@ mod tests {
         assert!(send(port, "/charges", Some("other"), "{}").await.contains("ch_2"));
         assert!(send(port, "/charges", None, "{}").await.contains("ch_3"));
         assert!(send(port, "/charges", None, "{}").await.contains("ch_4"));
-        assert_eq!(api.effects().len(), 4);
+        assert_eq!(api.ledger.effects().len(), 4);
         assert!(gate.record().problems.is_empty());
     }
 
@@ -379,7 +383,7 @@ mod tests {
         for _ in 0..2 {
             assert!(send(server.port(), "/log", Some("same"), "{}").await.starts_with("HTTP/1.1 201"));
         }
-        let effects = api.effects();
+        let effects = api.ledger.effects();
         assert_eq!(effects.len(), 3);
         assert_eq!((effects[0].path.as_str(), effects[0].key.as_deref()), ("/refunds/7", Some("r")));
         assert_eq!(effects[2].key, None);
@@ -399,7 +403,7 @@ mod tests {
 
         let server = api.start(Gate::new(None), 2).await.unwrap();
         assert!(send(server.port(), "/charges", Some("k"), "{}").await.contains("ch_1"));
-        assert_eq!(api.effects().len(), 1);
+        assert_eq!(api.ledger.effects().len(), 1);
     }
 
     #[tokio::test]
